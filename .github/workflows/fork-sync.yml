@@ -1,0 +1,45 @@
+name: Fork upstream sync
+
+on:
+  push:
+    branches: [nikey/custom]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [sync/fork-custom]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: nikeyda-fork-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      github.repository == 'nikeyda/NX2Apple' &&
+      github.event.repository.default_branch == 'nikey/custom' &&
+      (github.event_name != 'workflow_run' ||
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Use only trusted default-branch automation, never code from the tested PR.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: nikey/custom
+          persist-credentials: false
+      - name: Verify the synchronization guards
+        run: python3 -m unittest discover -s .github/scripts/tests -p test_fork_sync.py -v
+      - name: Mirror upstream main and merge only tested custom updates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/fork_sync.py
