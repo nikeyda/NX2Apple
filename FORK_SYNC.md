@@ -4,7 +4,8 @@
 `nikey/custom` or feature branches targeting `nikey/custom`. The only fork-owned
 files on `main` are this synchronization infrastructure and its tests.
 
-The **Fork upstream sync** workflow checks hourly and after its test runs finish:
+The **Fork upstream sync** workflow starts when this setup reaches `main`, checks
+hourly, and resumes after its test runs finish:
 
 1. Merge the upstream source and current fork main into `sync/fork-main`.
 2. Open or update a PR targeting `main` and dispatch the full `tests.yml` suite.
