@@ -30,6 +30,11 @@ personal changes. GitHub can delay hourly scheduled runs.
 - Disable the inherited **Sync upstream** workflow in this personal fork. It bumps
   the separate `seedds/nxnative` engine pin, whereas this fork follows the engine
   version selected by `LNPANDY/NX2Apple`. Do not change that workflow upstream.
+- The synchronizer also disables that inherited workflow on every run, once GitHub
+  registers it, so an upstream update cannot silently resume engine-pin automation.
+- Require pull requests and passing status checks with an up-to-date branch on both
+  `main` and `nikey/custom`, with no bypass. This closes a concurrent base-update race
+  between the script's last check and GitHub accepting the merge.
 - Existing branch protection remains in force. The automation uses the normal PR
   merge API and stops if GitHub refuses a merge.
 

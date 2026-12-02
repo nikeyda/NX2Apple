@@ -172,6 +172,13 @@ class Sync:
         self.log(f'{target}: merged tested candidate {candidate[:12]}')
 
     def run(self):
+        # Follow LNPANDY's engine selection rather than independently bumping nxnative.
+        try:
+            self.api.request('PUT', f'{self.root}/actions/workflows/sync-upstream.yml/disable')
+        except APIError as error:
+            if error.status != 404:
+                raise
+            self.log('Inherited engine sync is not registered in this fork')
         self.sync(UPSTREAM, 'main', 'main', 'sync/fork-main')
         self.sync(REPOSITORY, 'main', CUSTOM, 'sync/fork-custom')
 

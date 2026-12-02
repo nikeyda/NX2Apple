@@ -149,9 +149,12 @@ class MergeTests(unittest.TestCase):
         self.worker.merge_into_candidate.assert_not_called()
 
     def test_main_then_custom_order(self):
+        self.api.request.side_effect = None
         worker = sync.Sync(self.api)
         worker.sync = Mock()
         worker.run()
+        self.api.request.assert_called_once_with(
+            'PUT', 'repos/nikeyda/NX2Apple/actions/workflows/sync-upstream.yml/disable')
         self.assertEqual(worker.sync.call_args_list[0].args,
                          (sync.UPSTREAM, 'main', 'main', 'sync/fork-main'))
         self.assertEqual(worker.sync.call_args_list[1].args,
@@ -159,6 +162,21 @@ class MergeTests(unittest.TestCase):
 
 
 class AccessTests(unittest.TestCase):
+    def test_unregistered_engine_sync_is_safe_but_other_errors_stop(self):
+        for status in [404, 403]:
+            with self.subTest(status=status):
+                api = Mock()
+                api.request.side_effect = sync.APIError(status, 'test')
+                worker = sync.Sync(api, log=lambda _: None)
+                worker.sync = Mock()
+                if status == 404:
+                    worker.run()
+                    self.assertEqual(worker.sync.call_count, 2)
+                else:
+                    with self.assertRaises(sync.APIError):
+                        worker.run()
+                    worker.sync.assert_not_called()
+
     def test_other_forks_never_run(self):
         with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'LNPANDY/NX2Apple', 'GH_TOKEN': 'test'}):
             with self.assertRaises(SystemExit):
