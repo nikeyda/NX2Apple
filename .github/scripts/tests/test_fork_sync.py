@@ -1,4 +1,4 @@
-"""The fork synchronizer must fail closed before writing either target branch."""
+"""Only fast-forward main, and require checked PRs for the custom branch."""
 import importlib.util
 import os
 from pathlib import Path
@@ -8,6 +8,50 @@ from unittest.mock import Mock, patch
 SPEC = importlib.util.spec_from_file_location('fork_sync', Path(__file__).parents[1] / 'fork_sync.py')
 sync = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(sync)
+
+
+class MirrorTests(unittest.TestCase):
+    def setUp(self):
+        self.api = Mock()
+        self.worker = sync.Sync(self.api, log=lambda _: None)
+        self.worker.sha = Mock(side_effect=['source', 'current'])
+        self.worker.comparison = Mock(return_value={'ahead_by': 3, 'behind_by': 0})
+        self.api.request.return_value = {'object': {'sha': 'source'}}
+
+    def test_main_moves_directly_to_exact_upstream_commit_without_force_or_pr(self):
+        self.worker.mirror_main()
+        self.api.request.assert_called_once_with(
+            'PATCH', 'repos/nikeyda/NX2Apple/git/refs/heads/main',
+            {'sha': 'source', 'force': False})
+        self.assertEqual(self.worker.sha.call_args_list[0].args, (sync.UPSTREAM, 'main'))
+        self.assertEqual(self.worker.sha.call_args_list[1].args, (sync.REPOSITORY, 'main'))
+
+    def test_equal_main_does_not_write(self):
+        self.worker.sha.side_effect = ['source', 'source']
+        self.worker.mirror_main()
+        self.api.request.assert_not_called()
+        self.worker.comparison.assert_not_called()
+
+    def test_personal_commits_or_rewritten_upstream_never_get_overwritten(self):
+        for ahead, behind in [(0, 2), (3, 2), (0, 0)]:
+            with self.subTest(ahead=ahead, behind=behind):
+                self.setUp()
+                self.worker.comparison.return_value = {'ahead_by': ahead, 'behind_by': behind}
+                with self.assertRaises(RuntimeError):
+                    self.worker.mirror_main()
+                self.api.request.assert_not_called()
+
+    def test_atomic_fast_forward_refusal_is_not_retried_with_force(self):
+        self.api.request.side_effect = sync.APIError(422, 'Not a fast forward')
+        with self.assertRaises(sync.APIError):
+            self.worker.mirror_main()
+        self.assertEqual(self.api.request.call_count, 1)
+        self.assertIs(self.api.request.call_args.args[2]['force'], False)
+
+    def test_unexpected_update_result_stops_custom_sync(self):
+        self.api.request.return_value = {'object': {'sha': 'unexpected'}}
+        with self.assertRaises(RuntimeError):
+            self.worker.mirror_main()
 
 
 class CheckTests(unittest.TestCase):
@@ -109,7 +153,7 @@ class MergeTests(unittest.TestCase):
         raise AssertionError((method, path, data))
 
     def run_sync(self):
-        self.worker.sync(sync.UPSTREAM, 'main', 'main', 'sync/fork-main')
+        self.worker.sync(sync.REPOSITORY, 'main', sync.CUSTOM, 'sync/fork-custom')
 
     def test_merge_uses_expected_head_and_preserves_history(self):
         self.run_sync()
@@ -151,14 +195,17 @@ class MergeTests(unittest.TestCase):
     def test_main_then_custom_order(self):
         self.api.request.side_effect = None
         worker = sync.Sync(self.api)
+        worker.mirror_main = Mock()
         worker.sync = Mock()
+        order = Mock()
+        order.attach_mock(worker.mirror_main, 'mirror')
+        order.attach_mock(worker.sync, 'custom')
         worker.run()
         self.api.request.assert_called_once_with(
             'PUT', 'repos/nikeyda/NX2Apple/actions/workflows/sync-upstream.yml/disable')
-        self.assertEqual(worker.sync.call_args_list[0].args,
-                         (sync.UPSTREAM, 'main', 'main', 'sync/fork-main'))
-        self.assertEqual(worker.sync.call_args_list[1].args,
-                         (sync.REPOSITORY, 'main', 'nikey/custom', 'sync/fork-custom'))
+        self.assertEqual([c[0] for c in order.mock_calls], ['mirror', 'custom'])
+        worker.sync.assert_called_once_with(
+            sync.REPOSITORY, 'main', 'nikey/custom', 'sync/fork-custom')
 
 
 class AccessTests(unittest.TestCase):
@@ -168,14 +215,25 @@ class AccessTests(unittest.TestCase):
                 api = Mock()
                 api.request.side_effect = sync.APIError(status, 'test')
                 worker = sync.Sync(api, log=lambda _: None)
+                worker.mirror_main = Mock()
                 worker.sync = Mock()
                 if status == 404:
                     worker.run()
-                    self.assertEqual(worker.sync.call_count, 2)
+                    worker.mirror_main.assert_called_once_with()
+                    self.assertEqual(worker.sync.call_count, 1)
                 else:
                     with self.assertRaises(sync.APIError):
                         worker.run()
                     worker.sync.assert_not_called()
+                    worker.mirror_main.assert_not_called()
+
+    def test_main_mirror_failure_stops_custom_update(self):
+        worker = sync.Sync(Mock(), log=lambda _: None)
+        worker.mirror_main = Mock(side_effect=RuntimeError('diverged main'))
+        worker.sync = Mock()
+        with self.assertRaises(RuntimeError):
+            worker.run()
+        worker.sync.assert_not_called()
 
     def test_other_forks_never_run(self):
         with patch.dict(os.environ, {'GITHUB_REPOSITORY': 'LNPANDY/NX2Apple', 'GH_TOKEN': 'test'}):

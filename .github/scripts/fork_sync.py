@@ -1,4 +1,4 @@
-"""Keep this fork current through tested PRs, never direct pushes to main."""
+"""Fast-forward upstream's main unchanged, then test PRs into the custom branch."""
 import json
 import os
 from urllib.error import HTTPError
@@ -67,6 +67,23 @@ class Sync:
 
     def comparison(self, base, head):
         return self.api.request('GET', f'{self.root}/compare/{base}...{head}')
+
+    def mirror_main(self):
+        source = self.sha(UPSTREAM, 'main')
+        current = self.sha(REPOSITORY, 'main')
+        if current == source:
+            self.log('main: already matches ' + UPSTREAM + ':main')
+            return
+        comparison = self.comparison(current, source)
+        if comparison['behind_by'] != 0 or comparison['ahead_by'] <= 0:
+            raise RuntimeError('main differs from upstream history, refusing to overwrite it')
+        # GitHub also checks ancestry atomically. A concurrent divergent update is refused.
+        result = self.api.request('PATCH', f'{self.root}/git/refs/heads/main', {
+            'sha': source, 'force': False,
+        })
+        if result['object']['sha'] != source:
+            raise RuntimeError('GitHub did not confirm the expected upstream commit')
+        self.log(f'main: fast-forwarded to {UPSTREAM}:main at {source[:12]}')
 
     def open_pr(self, base, branch):
         query = urlencode({'state': 'open', 'base': base, 'head': 'nikeyda:' + branch})
@@ -179,7 +196,7 @@ class Sync:
             if error.status != 404:
                 raise
             self.log('Inherited engine sync is not registered in this fork')
-        self.sync(UPSTREAM, 'main', 'main', 'sync/fork-main')
+        self.mirror_main()
         self.sync(REPOSITORY, 'main', CUSTOM, 'sync/fork-custom')
 
 
