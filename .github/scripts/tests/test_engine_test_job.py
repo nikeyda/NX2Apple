@@ -104,9 +104,11 @@ class EngineTestJob(unittest.TestCase):
                     'import fcntl, json, time, unittest\n'
                     'class Fixture(unittest.TestCase):\n'
                     '    def test_timing(self):\n'
-                    '        t0 = time.monotonic()\n'
+                    # macOS Python before 3.10 has a process-local monotonic epoch.
+                    # These timestamps must be comparable across fixture processes.
+                    '        t0 = time.time()\n'
                     '        time.sleep(0.25)\n'
-                    '        t1 = time.monotonic()\n'
+                    '        t1 = time.time()\n'
                     f'        with open({str(record)!r}, "a", encoding="utf-8") as fp:\n'
                     '            fcntl.flock(fp.fileno(), fcntl.LOCK_EX)\n'
                     f'            fp.write(json.dumps({{"name": {name!r}, "t0": t0, "t1": t1}}) + "\\n")\n'
