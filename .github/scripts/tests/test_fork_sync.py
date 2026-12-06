@@ -255,6 +255,7 @@ class MergeTests(unittest.TestCase):
 
     def test_main_then_custom_order(self):
         self.api.request.side_effect = None
+        self.api.request.return_value = {'state': 'active'}
         worker = sync.Sync(self.api)
         worker.mirror_main = Mock()
         worker.sync = Mock()
@@ -262,14 +263,30 @@ class MergeTests(unittest.TestCase):
         order.attach_mock(worker.mirror_main, 'mirror')
         order.attach_mock(worker.sync, 'custom')
         worker.run()
-        self.api.request.assert_called_once_with(
-            'PUT', 'repos/nikeyda/NX2Apple/actions/workflows/sync-upstream.yml/disable')
+        self.assertEqual([c.args for c in self.api.request.call_args_list], [
+            ('GET', 'repos/nikeyda/NX2Apple/actions/workflows/sync-upstream.yml'),
+            ('PUT', 'repos/nikeyda/NX2Apple/actions/workflows/sync-upstream.yml/disable'),
+        ])
         self.assertEqual([c[0] for c in order.mock_calls], ['mirror', 'custom'])
         worker.sync.assert_called_once_with(
             sync.REPOSITORY, 'main', 'nikey/custom', 'sync/fork-custom')
 
 
 class AccessTests(unittest.TestCase):
+    def test_already_disabled_engine_sync_does_not_call_disable_again(self):
+        for state in ['disabled_manually', 'disabled_fork', 'disabled_inactivity']:
+            with self.subTest(state=state):
+                api = Mock()
+                api.request.return_value = {'state': state}
+                worker = sync.Sync(api, log=lambda _: None)
+                worker.mirror_main = Mock()
+                worker.sync = Mock()
+                worker.run()
+                api.request.assert_called_once_with(
+                    'GET', 'repos/nikeyda/NX2Apple/actions/workflows/sync-upstream.yml')
+                worker.mirror_main.assert_called_once_with()
+                worker.sync.assert_called_once()
+
     def test_unregistered_engine_sync_is_safe_but_other_errors_stop(self):
         for status in [404, 403]:
             with self.subTest(status=status):
@@ -289,7 +306,9 @@ class AccessTests(unittest.TestCase):
                     worker.mirror_main.assert_not_called()
 
     def test_main_mirror_failure_stops_custom_update(self):
-        worker = sync.Sync(Mock(), log=lambda _: None)
+        api = Mock()
+        api.request.return_value = {'state': 'disabled_manually'}
+        worker = sync.Sync(api, log=lambda _: None)
         worker.mirror_main = Mock(side_effect=RuntimeError('diverged main'))
         worker.sync = Mock()
         with self.assertRaises(RuntimeError):
