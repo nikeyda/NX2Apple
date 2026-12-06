@@ -58,6 +58,10 @@ public struct EngineLaunchPlan: Equatable, Sendable {
             var isDir: ObjCBool = false
             return fm.fileExists(atPath: url.path, isDirectory: &isDir) && isDir.boolValue
         }
+        func isRegularFile(_ url: URL) -> Bool {
+            var isDir: ObjCBool = false
+            return fm.fileExists(atPath: url.path, isDirectory: &isDir) && !isDir.boolValue
+        }
         var env: [String: String] = [:]
         var fromFile: [String] = []
         let inGameEditable = Set(ShellInGameMenu.allowedEnvs)
@@ -198,6 +202,17 @@ public struct EngineLaunchPlan: Equatable, Sendable {
         if env["DM_PSO_BUNDLE"] == nil {
             if isDirectory(ownPSO) { env["DM_PSO_BUNDLE"] = ownPSO.path } else if isDirectory(fwPSO) { env["DM_PSO_BUNDLE"] = fwPSO.path }
         }
+        if env["DM_CONTROL_NACP"] == nil {
+            let controlCandidates = [
+                gdir.appendingPathComponent("control.nacp"),
+                fw.appendingPathComponent("dm/control.nacp"),
+                fw.appendingPathComponent(manifest.shaderMap).deletingLastPathComponent().appendingPathComponent("control.nacp"),
+                fw.appendingPathComponent("dm/p0/control.nacp"),
+            ]
+            if let control = controlCandidates.first(where: isRegularFile) {
+                env["DM_CONTROL_NACP"] = control.path
+            }
+        }
         // In locked portrait launch, resolve DM_SCREEN_ASPECT=auto to 4:3 (1.333) so games with
         // SCREEN_ASPECT support render true 4:3 into the portrait slot in both Fit and Fill.
         // When DM_SCREEN_ASPECT=portrait-full, keep "portrait-full" so front_ios.m latches the
@@ -251,8 +266,8 @@ public struct EngineLaunchPlan: Equatable, Sendable {
             "# Operation mode (0 = handheld, 1 = console)",
             "# DM_OPMODE=0",
             "#",
-            "# Picture fit in landscape (fit or fill)",
-            "# DM_PICTURE_FIT=fit",
+            "# Network (off, lan, online)",
+            "# DM_NETWORK=off",
             "#",
             "# Spatial upscaling for scaled pictures (off or metalfx)",
             "# DM_PRESENT_UPSCALE=off",

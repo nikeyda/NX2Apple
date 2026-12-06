@@ -14,8 +14,17 @@ import Testing
         "120 fps": ["de", "sv", "it", "ja"],                              // a unit
         "2x": ["de", "sv", "fr", "it", "ja"], "4x": ["de", "sv", "fr", "it", "ja"],   // anisotropic filtering levels
         "8x": ["de", "sv", "fr", "it", "ja"], "16x": ["de", "sv", "fr", "it", "ja"],
+        "720p": ["de", "sv", "fr", "it", "ja"], "1080p": ["de", "sv", "fr", "it", "ja"],   // display resolution units
+        "1440p": ["de", "sv", "fr", "it", "ja"], "4K": ["de", "sv", "fr", "it", "ja"],
         "16:9 (Switch)": ["de", "sv", "fr", "it"],                 // aspect ratio and console name
         "MacBook (16:10)": ["de", "sv", "fr", "it"],               // aspect ratio and device name
+        "5%": ["de", "sv", "fr", "it", "ja"], "10%": ["de", "sv", "fr", "it", "ja"],   // stick dead zone percentages
+        "15%": ["de", "sv", "fr", "it", "ja"], "20%": ["de", "sv", "fr", "it", "ja"],
+        "25%": ["de", "sv", "fr", "it", "ja"], "30%": ["de", "sv", "fr", "it", "ja"],
+        "40%": ["de", "sv", "fr", "it", "ja"], "50%": ["de", "sv", "fr", "it", "ja"],
+        "3000": ["de", "sv", "fr", "it", "ja"], "6000": ["de", "sv", "fr", "it", "ja"],   // pipeline warm-up counts
+        "12000": ["de", "sv", "fr", "it", "ja"], "20000": ["de", "sv", "fr", "it", "ja"],
+        "30000": ["de", "sv", "fr", "it", "ja"],
         "MetalFX": ["de", "sv", "fr", "it", "ja"],                          // a name
         "Standard": ["de", "sv", "fr", "it"],                         // launch.opt: the game's standard mode, a word in each
         "Original": ["de", "sv", "fr"],                               // launch.opt: original texture quality, a word in each

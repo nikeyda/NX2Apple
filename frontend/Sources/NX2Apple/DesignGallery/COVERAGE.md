@@ -4,14 +4,15 @@ Written by `GalleryCoverageTests` from `GalleryCoverage.swift`: every View type 
 popover and alert, every notice and every case of the state enums the views switch on, with the gallery's scenes
 (`GalleryScene.id`) that show it, or the reason none can. After a change:
 `NX_WRITE_COVERAGE=1 swift test --package-path frontend --filter GalleryCoverageTests`. The gallery has
-345 scenes.
+350 scenes.
 
-## Views: 243 of 253 in a scene
+## Views: 245 of 255 in a scene
 
 | View | Scenes |
 |---|---|
 | `ActionCard` | `addGameFound` |
 | `ActivityLogSheet` | `activityLog`, `activityLogEmpty` |
+| `AmiiboView` | `amiibo` |
 | `AppCard` | `settings`, `desktop-appAvailable` |
 | `ArtworkFill` | `libraryGames`, `consoleHome` |
 | `ArtworkOutcomeBadge` | `desktop-queueEveryState` |
@@ -231,13 +232,14 @@ popover and alert, every notice and every case of the state enums the views swit
 | `Popped` | Reason: A popover or an alert: AppKit draws it in its own window, which a capture of the scene cannot hold. The scene shows what opens it. |
 | `ProgressCard` | `buildsRunning`, `nxkitFailed` |
 | `QueueArtworkStack` | `desktop-queueRunning`, `buildsQueued` |
+| `QueueEntryEditSheet` | `queueEdit` |
 | `RebuildModeSheet` | `rebuildMode` |
 | `RefreshCompletionSheet` | `refreshCompletion` |
 | `RefreshDevicesButton` | `wizardInstall` |
 | `RenameGameSheet` | `rename` |
 | `RootView` | Reason: The app's roots: they choose the onboarding, the launcher or the console demo, whose scenes show what they draw. |
 | `SaveDeviceTransferSection` | `saves`, `desktop-savesReady` |
-| `SaveImportSheet` | `saveImport` |
+| `SaveImportSheet` | `saveImport`, `saveImportMismatch`, `saveImportSnapshots` |
 | `SavesView` | `saves`, `desktop-savesReady` |
 | `SeedCompressionSettingsRow` | `settingsTools`, `desktop-seedCompressionStorage` |
 | `SeedCompressionSheet` | `seedCompressionPrompt`, `seedCompressionProgress`, `seedCompressionDone` |
@@ -264,7 +266,7 @@ popover and alert, every notice and every case of the state enums the views swit
 | `UpstreamPicker` | `nxkitEngine`, `desktop-mngBlocked` |
 | `UpstreamVersionPill` | `buildsIdle`, `desktop-engineDropdown` |
 
-## Presentations: 36 of 42 in a scene
+## Presentations: 37 of 44 in a scene
 
 | Presentation | Scenes |
 |---|---|
@@ -273,8 +275,10 @@ popover and alert, every notice and every case of the state enums the views swit
 | `BuildPage.swift .sheet BuildProcessStepsSheet` | `buildSteps` |
 | `BuildPage.swift .sheet LauncherConfirmSheet` | `confirmCancelDraft` |
 | `BuildPage.swift .sheet LauncherConfirmSheet 2` | `confirmCancelQueue` |
+| `BuildPage.swift .sheet QueueEntryEditSheet` | `queueEdit` |
 | `CheatsView.swift .sheet CheatsFetchPreviewSheet` | `cheatsFetchPreview` |
 | `CheatsView.swift .sheet CheatSlipsTokenSheet` | `cheatSlipsToken` |
+| `CheatsView.swift .alert Text` | Reason: A popover or an alert: AppKit draws it in its own window, which a capture of the scene cannot hold. The scene shows what opens it. |
 | `CloudSavesCard.swift .sheet CloudSyncConflictSheet` | `cloudSyncConflict` |
 | `Controls.swift .sheet LauncherConfirmSheet` | `controlsDiscard` |
 | `EngineSwitcherCard.swift .popover EngineDropdownPanel` | Reason: A popover or an alert: AppKit draws it in its own window, which a capture of the scene cannot hold. The scene shows what opens it. |
@@ -619,6 +623,6 @@ popover and alert, every notice and every case of the state enums the views swit
 ## Reasons
 
 - Not used by the launcher: no view creates it, only tests host it. `EngineFootnote`, `MacNativeGamesNotice`, `build.mngRecommend`, `BuildFooterReveal`, `ConsoleChoiceRow`, `ManageButtonLabel`
-- A popover or an alert: AppKit draws it in its own window, which a capture of the scene cannot hold. The scene shows what opens it. `OnboardingKeysContent.swift .popover VStack`, `LibraryArtworkState.swift .popover Text`, `LauncherInfoHelp.swift .popover VStack`, `LauncherDropdown.swift .popover LauncherDropdownList`, `EngineSwitcherCard.swift .popover EngineDropdownPanel`, `LauncherView.swift .alert Text`, `Popped`
+- A popover or an alert: AppKit draws it in its own window, which a capture of the scene cannot hold. The scene shows what opens it. `OnboardingKeysContent.swift .popover VStack`, `LibraryArtworkState.swift .popover Text`, `LauncherInfoHelp.swift .popover VStack`, `LauncherDropdown.swift .popover LauncherDropdownList`, `EngineSwitcherCard.swift .popover EngineDropdownPanel`, `LauncherView.swift .alert Text`, `CheatsView.swift .alert Text`, `Popped`
 - A context menu: macOS draws its items as a menu. `LibraryCardContextMenuContent`
 - The app's roots: they choose the onboarding, the launcher or the console demo, whose scenes show what they draw. `RootView`, `ConsoleInLanguage`, `ConsoleDemoView`

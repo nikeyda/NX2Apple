@@ -54,9 +54,12 @@ public struct ShellHostView: View {
             } else {
                 LibraryView(games: model.details, controllers: model.controllers, actions: model.actions, input: model.input,
                             initialSelection: initialSelection, initialDetailOpen: initialDetailOpen, globalPadMap: model.globalPadMap,
+                            globalKeyMap: model.globalKeyMap,
+                            players: model.players, activePlayerSlot: model.activePlayerSlot,
                             padMerge: model.padMerge, padSnapshot: model.padSnapshot,
                             signingWarning: model.signingWarning,
                             onDismissSigningWarning: { model.dismissSigningWarning() },
+                            bundleIDMismatch: model.bundleIDMismatch,
                             sideloadCertificate: model.sideloadCertificate,
                             canOpenHomeButtonSettings: model.canOpenHomeButtonSettings,
                             notice: model.notice,

@@ -18,12 +18,13 @@ enum GallerySheet: String, CaseIterable {
     case confirmCancelQueue, confirmCancelDraft, confirmTestedValues
     case rename, renameCustom, buildSelected, buildSelectedEmpty, supportedGames, supportedGamesExpanded
     case batchRefresh, batchRefreshEmpty, imgGuide, imgGuideNoPackage, rebuildMode, refreshCompletion
-    case saves, saveImport
+    case saves, saveImport, saveImportMismatch, saveImportSnapshots
     case skippedItems, appUpdate, playerName, playerRename, buildSteps, sendSelectedDevice, shellCopy
-    case cheats, cheatsFetchPreview, cheatSlipsToken, invalidXcode
+    case cheats, cheatsFetchPreview, cheatSlipsToken, amiibo, invalidXcode
     case activityLog, activityLogEmpty
     case seedCompressionPrompt, seedCompressionProgress, seedCompressionDone, seedCompressionDonePartial, seedCompressionDoneStopped
     case mngSaveMigration
+    case queueEdit
 
     var title: String {
         switch self {
@@ -67,6 +68,8 @@ enum GallerySheet: String, CaseIterable {
         case .refreshCompletion: return "Refresh complete: per-game img status"
         case .saves: return "Saves: Mac and iPhone"
         case .saveImport: return "Import a save"
+        case .saveImportMismatch: return "Import a save: Title ID mismatch"
+        case .saveImportSnapshots: return "Import a save: multiple backups"
         case .skippedItems: return "Skipped files"
         case .appUpdate: return "App update"
         case .playerName: return "New player"
@@ -77,6 +80,7 @@ enum GallerySheet: String, CaseIterable {
         case .cheats: return "Cheats: no files yet"
         case .cheatsFetchPreview: return "Cheats: online comparison preview"
         case .cheatSlipsToken: return "Cheats: CheatSlips API token"
+        case .amiibo: return "Amiibo: compatible library"
         case .invalidXcode: return "Chosen app is not Xcode"
         case .activityLog: return "Activity Log: a game open"
         case .activityLogEmpty: return "Activity Log: no play history"
@@ -86,6 +90,7 @@ enum GallerySheet: String, CaseIterable {
         case .seedCompressionDonePartial: return "Seed compression: partial"
         case .seedCompressionDoneStopped: return "Seed compression: stopped"
         case .mngSaveMigration: return "MNG shared save: migration"
+        case .queueEdit: return "Edit queued build"
         }
     }
 
@@ -100,8 +105,10 @@ enum GallerySheet: String, CaseIterable {
         case .buildSteps: return CGSize(width: 600, height: 440)
         case .cheats: return CGSize(width: 600, height: 700)
         case .cheatsFetchPreview: return CGSize(width: 640, height: 720)
+        case .amiibo: return CGSize(width: 660, height: 760)
         case .activityLog: return CGSize(width: ActivityLogSheet.width, height: 780)
         case .sendSelectedDevice: return CGSize(width: 680, height: 720)
+        case .queueEdit: return CGSize(width: 660, height: 680)
         default: return nil
         }
     }
@@ -281,7 +288,61 @@ extension GalleryFixtures {
                 recommendedMode: .merge
             )
             return AnyView(SaveImportSheet(gameName: name, plan: plan,
-                                           target: "/Volumes/Games/\(game.name)/save/\(game.titleID)", cancel: {}, confirm: { _ in }))
+                                           target: "/Volumes/Games/\(game.name)/save/\(game.titleID)", cancel: {}, confirm: { _, _, _ in }))
+        case .saveImportMismatch:
+            let wrongTID = "0100FD8022DAA000"
+            let plan = SaveImportPlan.galleryPlaceholder(
+                sourceSummary: "/Users/Shared/Checkpoint/0x\(wrongTID) Super Mario Galaxy 2/20260410-183022 Davy",
+                kind: .checkpointFolder(titleID: wrongTID),
+                entries: [
+                    SaveImportEntry(targetFolder: "save", relativePath: "MarioGalaxy/GameData.bin", byteCount: 420_000),
+                    SaveImportEntry(targetFolder: "save", relativePath: "MarioGalaxy/Config.bin", byteCount: 8_192),
+                ],
+                hasExistingTargetSave: true,
+                recommendedMode: .replace,
+                detectedTitleID: wrongTID,
+                titleIDMismatch: SaveTitleIDMismatch(expected: "010099C022B96000", found: wrongTID)
+            )
+            return AnyView(SaveImportSheet(gameName: name, plan: plan,
+                                           target: "/Volumes/Games/\(game.name)/save/010099C022B96000", cancel: {}, confirm: { _, _, _ in }))
+        case .saveImportSnapshots:
+            let snap1Entries = [
+                SaveImportEntry(targetFolder: "save", relativePath: "MarioGalaxy/GameData.bin", byteCount: 420_000),
+                SaveImportEntry(targetFolder: "save", relativePath: "MarioGalaxy/Config.bin", byteCount: 8_192),
+            ]
+            let snap2Entries = [
+                SaveImportEntry(targetFolder: "save", relativePath: "MarioGalaxy/GameData.bin", byteCount: 310_000),
+            ]
+            let snapshots = [
+                SaveImportSnapshot.galleryPlaceholder(
+                    id: "20260412-091500 Davy",
+                    label: "20260412-091500 Davy",
+                    sourceSummary: "/Users/Shared/Checkpoint/0x\(game.titleID) \(name)/20260412-091500 Davy",
+                    kind: .checkpointFolder(titleID: game.titleID),
+                    entries: snap1Entries,
+                    detectedTitleID: game.titleID
+                ),
+                SaveImportSnapshot.galleryPlaceholder(
+                    id: "20260410-183022 Guest",
+                    label: "20260410-183022 Guest",
+                    sourceSummary: "/Users/Shared/Checkpoint/0x\(game.titleID) \(name)/20260410-183022 Guest",
+                    kind: .checkpointFolder(titleID: game.titleID),
+                    entries: snap2Entries,
+                    detectedTitleID: game.titleID
+                ),
+            ]
+            let plan = SaveImportPlan.galleryPlaceholder(
+                sourceSummary: snapshots[0].sourceSummary,
+                kind: .checkpointFolder(titleID: game.titleID),
+                entries: snap1Entries,
+                hasExistingTargetSave: true,
+                recommendedMode: .replace,
+                detectedTitleID: game.titleID,
+                snapshots: snapshots,
+                selectedSnapshotID: snapshots[0].id
+            )
+            return AnyView(SaveImportSheet(gameName: name, plan: plan,
+                                           target: "/Volumes/Games/\(game.name)/save/\(game.titleID)", cancel: {}, confirm: { _, _, _ in }))
         case .activityLog, .activityLogEmpty:
             return AnyView(activityLogSheet(empty: sheet == .activityLogEmpty, library: library))
         case .skippedItems:
@@ -316,6 +377,43 @@ extension GalleryFixtures {
             return AnyView(ShellCopySheet(devices: stores.deviceStore, previewPlan: plan))
         case .cheats:
             return AnyView(CheatsView(m: stores.build, library: library, gameID: game.id, cheatSlipsTokenStore: InMemoryCheatSlipsTokenStore()))
+        case .amiibo:
+            let sampleCatalog = AmiiboCatalogData(
+                entries: [
+                    AmiiboEntry(
+                        id: "0181010100b40502",
+                        name: "Isabelle - Winter",
+                        amiiboSeries: "Animal Crossing",
+                        gameSeries: "Animal Crossing",
+                        type: "Card",
+                        usagesByTitleID: [game.titleID.uppercased(): ["Invite to campsite or Photopia"]]
+                    ),
+                    AmiiboEntry(
+                        id: "0100000000040002",
+                        name: "Link",
+                        amiiboSeries: "Super Smash Bros.",
+                        gameSeries: "The Legend of Zelda",
+                        type: "Figure",
+                        usagesByTitleID: [game.titleID.uppercased(): ["Receive bonus daily items"]]
+                    ),
+                ],
+                fetchedAt: Date()
+            )
+            let sampleLocal = [
+                AmiiboFiles.LocalAmiibo(
+                    url: URL(fileURLWithPath: "/tmp/Isabelle_Winter_00b405.bin"),
+                    fileName: "Isabelle_Winter_00b405.bin",
+                    idHex: "0181010100b40502",
+                    byteCount: 540
+                )
+            ]
+            return AnyView(AmiiboView(
+                m: stores.build,
+                library: library,
+                gameID: game.id,
+                previewCatalog: sampleCatalog,
+                previewLocal: sampleLocal
+            ))
         case .cheatsFetchPreview:
             let localSample = """
             [Infinite HP]
@@ -386,6 +484,11 @@ extension GalleryFixtures {
                 )
             )
             return AnyView(MngSaveMigrationSheet(coordinator: coordinator, saveSettings: stores.saveSettings))
+        case .queueEdit:
+            let entry = QueueEntry(game: game, engineID: stores.engineSync.selection.engineID, target: BuildTarget.mac)
+            stores.queue.enqueue([entry])
+            guard let qGame = stores.queue.games.first else { return AnyView(EmptyView()) }
+            return AnyView(QueueEntryEditSheet(game: qGame, queue: stores.queue, build: stores.build, close: {}))
         }
     }
 }

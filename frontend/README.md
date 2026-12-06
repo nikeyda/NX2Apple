@@ -169,7 +169,7 @@ library manifest is stored at
 ## Launch options
 
 The button beside **Play** opens the game's launch options: the settings the iPhone
-launcher shows before a game starts ([docs/settings.md](https://github.com/seedds/nxnative/blob/b2dbe1d4272b101949643f2c98781e7a50ce910f/docs/settings.md)), read
+launcher shows before a game starts ([docs/settings.md](https://github.com/seedds/nxnative/blob/100a5f2fe9e5ec6425ac80c54e3ea555ca089baf/docs/settings.md)), read
 from the list the engine packs into the Mac app (`Contents/Resources/dm/launcher.json`,
 written by `dm/games/settings.py` from `dm/games/settings.tsv`, and the engine change that
 packs it is [seedds/nxnative#352](https://github.com/seedds/nxnative/pull/352), so a
@@ -437,7 +437,7 @@ is not this binary's release number. `AppUpdate.swift` holds these rules.
 Settings, Tools, Builder upstream, **nxkit (Beta)** (LNPANDY/NX2Apple#1460): [nxkit](https://github.com/v0lumehi/nxkit) builds the Mac app with
 `nxb build` and its own runtime `nxkit-host`, without the NSP script, Python or .NET. Mac only, macOS 26 or newer, Apple silicon only: on other
 Macs the engine row says why and the pop-up does not offer it. The row shows the version in use and the update's state, and its "…" has Check for
-updates and Use previous version. A game nxkit built says so in the library ("Built with nxkit (Beta)"), in the build log's first line and in
+updates and Use previous version. A game nxkit built says so on its library badge ("nxkit (Beta)"), in the build log's first line and in
 Diagnostics. After each nxkit build and after the first start of its app the launcher asks "Did it work?" once (`NxkitFeedbackRow`). An answer
 opens a prefilled issue in v0lumehi/nxkit in the browser, nothing is sent by itself. BUILDING.md, "nxkit (Beta)", has the command line and the update's rules.
 

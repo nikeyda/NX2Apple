@@ -64,8 +64,12 @@ struct ShellSettingsView: View {
     @Environment(\.shellNativeBars) private var nativeBars
     var store: ShellSettingsStore = .current
     var actions: ShellActions
+    var players: [ShellPlayerProfile] = [ShellPlayerProfile(id: ShellPlayerProfile.defaultID, slot: 1, name: "")]
+    var activePlayerSlot: Int = 1
     var sideloadCertificate: SideloadCertificateSummary? = nil
+    var bundleIDMismatch: BundleIDMismatchWarning? = nil
     var onOpenActivityLog: (() -> Void)? = nil
+    var onOpenPlayers: (() -> Void)? = nil
     var onClose: () -> Void
     var onModalPresentedChange: ((Bool) -> Void)? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -98,6 +102,30 @@ struct ShellSettingsView: View {
                     }.id("shs.top")
                 }
 
+                if let onOpenPlayers {
+                    Section {
+                        Button(action: onOpenPlayers) {
+                            LabeledContent {
+                                HStack(spacing: 6) {
+                                    Text(activePlayerName)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                    Image(systemName: "chevron.right")
+                                        .font(.footnote.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                            } label: {
+                                Label(ShellStrings.text("Players"), systemImage: "person.2")
+                                    .labelStyle(SettingsRowLabelStyle())
+                            }
+                        }
+                        .accessibilityIdentifier("shellSettings.players")
+                        .shellTarget("shs.players", action: onOpenPlayers)
+                    } footer: {
+                        Text(ShellStrings.text("Each player keeps separate saves and cloud sync. Games with an in-game user picker see all players together."))
+                    }
+                }
+
                 if let onOpenActivityLog {
                     Section {
                         Button(action: onOpenActivityLog) {
@@ -114,6 +142,33 @@ struct ShellSettingsView: View {
                         .shellTarget("shs.activityLog", action: onOpenActivityLog)
                     } footer: {
                         Text(ShellStrings.text("See play time, sessions and active days across your games."))
+                    }
+                }
+
+                if let mismatch = bundleIDMismatch {
+                    Section {
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(ShellPalette.attention)
+                                .padding(.top, 2)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(ShellStrings.text("Signing App ID mismatch"))
+                                    .shellText(14, .bold, relativeTo: .subheadline)
+                                    .foregroundStyle(ShellPalette.attention)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("shellSettings.bundleIDMismatch.title")
+                                Text(ShellStrings.text("Signed for \(mismatch.profileAppID), but this app uses \(mismatch.bundleID). iOS will block folder pickers for Game data and Cloud saves until you re-export the IPA with a matching Bundle ID."))
+                                    .shellText(13, .regular, relativeTo: .footnote)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("shellSettings.bundleIDMismatch.body")
+                            }
+                        }
+                        .padding(.vertical, 2)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("shellSettings.bundleIDMismatch")
                     }
                 }
 
@@ -216,6 +271,74 @@ struct ShellSettingsView: View {
                     .shellTarget("shs.row.\(ShellSettingsRows.showFPS)") {
                         store.storeShowFPS(store.showFPS != true)
                         revision += 1
+                    }
+                    Picker(selection: Binding(get: { store.menuButton }, set: { store.storeMenuButton($0); revision += 1 })) {
+                        Text(ShellStrings.text("Dim")).tag("dim")
+                        Text(ShellStrings.text("Fade")).tag("fade")
+                        Text(ShellStrings.text("Off")).tag("off")
+                    } label: {
+                        Label(ShellStrings.text("Menu button"), systemImage: "ellipsis.circle")
+                            .labelStyle(SettingsRowLabelStyle())
+                    }
+                    .accessibilityIdentifier("setting.shell.menuButton")
+
+                    Toggle(isOn: Binding(get: { store.viewportCustom }, set: { store.storeViewportCustom($0); revision += 1 })) {
+                        Label(ShellStrings.text("Custom viewport"), systemImage: "aspectratio")
+                            .labelStyle(SettingsRowLabelStyle())
+                    }
+                    .toggleStyle(NativeCreamToggleStyle())
+                    .accessibilityIdentifier("setting.shell.viewportCustom")
+                    .shellTarget("shs.row.viewportCustom") {
+                        store.storeViewportCustom(!store.viewportCustom)
+                        revision += 1
+                    }
+
+                    if store.viewportCustom {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(ShellStrings.text("Picture size"))
+                                Spacer()
+                                Text("\(Int((store.viewportScale * 100).rounded()))%")
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(
+                                value: Binding(get: { store.viewportScale }, set: { store.storeViewportScale($0); revision += 1 }),
+                                in: 0.60...1.00,
+                                step: 0.05
+                            )
+                            .accessibilityIdentifier("setting.shell.viewportScale")
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(ShellStrings.text("Horizontal position"))
+                                Spacer()
+                                Text(String(format: "%+.2f", store.viewportX))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(
+                                value: Binding(get: { store.viewportX }, set: { store.storeViewportX($0); revision += 1 }),
+                                in: -1.00...1.00,
+                                step: 0.25
+                            )
+                            .accessibilityIdentifier("setting.shell.viewportX")
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(ShellStrings.text("Vertical position"))
+                                Spacer()
+                                Text(String(format: "%+.2f", store.viewportY))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            Slider(
+                                value: Binding(get: { store.viewportY }, set: { store.storeViewportY($0); revision += 1 }),
+                                in: -1.00...1.00,
+                                step: 0.25
+                            )
+                            .accessibilityIdentifier("setting.shell.viewportY")
+                        }
                     }
                 } header: {
                     Text(ShellStrings.text("Interface"))
@@ -548,6 +671,12 @@ struct ShellSettingsView: View {
         pendingCertFileName = nil
         certPromptPresented = false
         actions.onCancelSideloadCertificateImport?()
+    }
+
+    private var activePlayerName: String {
+        let current = players.first(where: { $0.slot == activePlayerSlot }) ?? players.first
+        guard let current, !current.name.isEmpty else { return ShellStrings.text("Player 1") }
+        return current.name
     }
 
     private static func formatCertificateDate(_ date: Date) -> String {

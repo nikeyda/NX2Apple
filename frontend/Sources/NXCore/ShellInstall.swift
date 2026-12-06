@@ -102,7 +102,8 @@ package enum ShellInstall {
     package static func buildCommand(xcrun: String, root: String, device: String, team: String, bundleID: String) -> [String] {
         [xcrun, "xcodebuild", "-project", projectFolder(root: root) + "/" + projectName, "-scheme", scheme,
          "-configuration", "Release", "-destination", "id=\(device)", "-derivedDataPath", derivedData(root: root),
-         "-allowProvisioningUpdates", "DEVELOPMENT_TEAM=\(team)", "PRODUCT_BUNDLE_IDENTIFIER=\(bundleID)", "build"]
+         "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration",
+         "DEVELOPMENT_TEAM=\(team)", "PRODUCT_BUNDLE_IDENTIFIER=\(bundleID)", "build"]
     }
 
     /// Installing over the existing app keeps its Documents.
@@ -303,6 +304,8 @@ package struct ShellInstaller {
     package var root: String
     package var device: String
     package var team: String
+    /// Optional custom bundle ID applied to unsigned IPA export and Step 3 device lookup without overwriting direct-install `shell.json.bundleID`.
+    package var exportBundleID = ""
     package var deviceName = "iPhone"
     package var lang: Lang = .en
     package var defaults = UserDefaults.standard
@@ -427,6 +430,7 @@ package struct ShellInstaller {
         let signed = signAndInstallApp(framework: framework, titleID: titleID, name: name)
         guard signed.outcome.ok else { return signed.outcome }
         if archive.isEmpty {
+            syncLocalAmiiboIfPresent(titleID: titleID, bundleID: signed.outcome.bundleID)
             var res = signed.outcome
             if !signed.notes.isEmpty { res.message = ([res.message] + signed.notes).joined(separator: "\n") }
             return res
@@ -634,6 +638,7 @@ package struct ShellInstaller {
         let missing = ShellDataParts.toCopy(local: local, device: comparable, splitAbove: splitAbove, partSize: partSize)
         end(Self.checkStageID, checkName, ok: true)
         guard !missing.isEmpty else {
+            syncLocalAmiiboIfPresent(titleID: titleID, bundleID: bundleID)
             outcome.message = fmt(identity != nil && identity == previous ? "shell.dataCurrent" : "shell.dataAlready", deviceName)
             return outcome
         }
@@ -740,6 +745,7 @@ package struct ShellInstaller {
         }
         copyProgress(needed, needed)
         end(Self.copyStageID, copyName, ok: true)
+        syncLocalAmiiboIfPresent(titleID: titleID, bundleID: bundleID)
         return outcome
     }
 

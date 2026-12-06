@@ -102,8 +102,8 @@ final class Clock: @unchecked Sendable { var date: Date; init(_ d: Date) { date 
         let text = try #require(launcher.launched.last?.environment["DM_GAME_MENU_TEXT"])
         #expect(text == ShellHostModel.gameMenuText)
         let lines = text.components(separatedBy: "\n")
-        #expect(lines.count == 5 && lines.allSatisfy { !$0.isEmpty && !$0.contains(";") })
-        #expect(lines[4].contains("%@"))
+        #expect(lines.count == 6 && lines.allSatisfy { !$0.isEmpty && !$0.contains(";") })
+        #expect(lines[5].contains("%@"))
     }
 
     /// BUG-23: Quit returns the player to the shell library rather than force-closing the whole app.
@@ -256,7 +256,7 @@ final class Clock: @unchecked Sendable { var date: Date; init(_ d: Date) { date 
         let orbit = try detail(model)
         #expect(orbit.game.title == "Orbit Fixture" && orbit.game.subtitle == "Version 1.0.0" && orbit.game.recentlyPlayed == nil)
         #expect(orbit.game.state == .needsGameData)
-        #expect(orbit.sections.map(\.title) == ["Game", "Performance", "Controller"])
+        #expect(orbit.sections.map(\.title) == ["Game", "Performance", "Controller", "Keyboard"])
         #expect(orbit.dataSource == "" && !orbit.dataNote.isEmpty)
         #expect(orbit.cloudSaves == nil && orbit.dlc == "No additional content")
         #expect(try detail(model, Fixtures.chain).game.state == .needsAppUpdate)

@@ -19,6 +19,10 @@ import ShellUI
         {"env":"DM_PICTURE_FIT","kind":"choice","section":"Graphics","label":"Picture","note":"","default":"fit","options":[["fit","Fit"],["fill","Fill"]]},
         {"env":"DM_ROTATION","kind":"choice","section":"Game","label":"Rotation","note":"","default":"auto","options":[["auto","Automatic"],["landscape","Landscape"],["portrait","Portrait"]]},
         {"env":"DM_AUDIO_MIX","kind":"toggle","section":"Audio","label":"Mix with other audio","note":"","default":"0","on":"1","off":"0"},
+        {"env":"DM_VIEWPORT_CUSTOM","kind":"toggle","section":"Game","label":"Custom viewport","note":"","default":"0","on":"1","off":"0"},
+        {"env":"DM_VIEWPORT_SCALE","kind":"range","section":"Game","label":"Picture size","note":"","default":"1.00","min":0.6,"max":1.0,"step":0.05,"needs":"DM_VIEWPORT_CUSTOM=1"},
+        {"env":"DM_VIEWPORT_X","kind":"range","section":"Game","label":"Horizontal position","note":"","default":"0","min":-1.0,"max":1.0,"step":0.25,"needs":"DM_VIEWPORT_CUSTOM=1"},
+        {"env":"DM_VIEWPORT_Y","kind":"range","section":"Game","label":"Vertical position","note":"","default":"0","min":-1.0,"max":1.0,"step":0.25,"needs":"DM_VIEWPORT_CUSTOM=1"},
         {"env":"DM_LANG","kind":"choice","section":"Game","label":"Game language","note":"","default":"en-US","options":[["en-US","American English"],["ja","Japanese"]]},
         {"env":"DM_RENDER_SCALE","kind":"range","section":"Performance","label":"Render scale","note":"","default":"1.0","min":0.5,"max":1.5,"step":0.05}
       ]
@@ -29,10 +33,53 @@ import ShellUI
         let profile = try LauncherProfile.parse(Data(Self.mixedProfileJSON.utf8))
         let payload = ShellInGameMenu.build(profile: profile, titleID: Fixtures.orbit, shellDefaults: [:])
         #expect(payload.suiteName == GameDefaults.suitePrefix + Fixtures.orbit)
-        #expect(payload.items.map(\.env) == ["DM_OPMODE", "DM_PICTURE_FIT", "DM_ROTATION", "DM_SHOW_FPS", "DM_AUDIO_MIX", "DM_METAL_HUD"])
+        #expect(payload.items.map(\.env) == [
+            "DM_OPMODE",
+            "DM_VIEWPORT_CUSTOM", "DM_VIEWPORT_SCALE", "DM_VIEWPORT_X", "DM_VIEWPORT_Y",
+            "DM_ROTATION", "DM_SHOW_FPS", "DM_AUDIO_MIX", "DM_METAL_HUD",
+        ])
+        let scale = try #require(payload.items.first { $0.env == "DM_VIEWPORT_SCALE" })
+        #expect(scale.min == 0.6 && scale.max == 1.0 && scale.step == 0.05)
+        #expect(scale.needs == "DM_VIEWPORT_CUSTOM=1")
+        #expect(scale.accepts("0.85") && !scale.accepts("0.50"))
 
         let excluded: Set<String> = ["DM_TOUCH_HAPTICS", "DM_RUMBLE", "DM_TOUCH_SIZE", "DM_TOUCH_STICK", "DM_LANG", "DM_RENDER_SCALE"]
         #expect(Set(payload.items.map(\.env)).isDisjoint(with: excluded))
+    }
+
+    @Test func allowlistMatchesEngineAndWindowsMirrors() throws {
+        let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let expected = Set(ShellInGameMenu.allowedEnvs)
+
+        let winLauncher = try String(
+            contentsOf: repoRoot.appendingPathComponent("frontend-qt/nspb_qt/win/ios/Launcher.m"),
+            encoding: .utf8
+        )
+        let winStart = try #require(winLauncher.range(of: "nspb_shell_menu_allowlist")?.upperBound)
+        let winEnd = try #require(winLauncher.range(of: "]];", range: winStart..<winLauncher.endIndex)?.lowerBound)
+        let winEnvs = Set(
+            winLauncher[winStart..<winEnd]
+                .matches(of: /@"(DM_[A-Z0-9_]+)"/)
+                .map { String($0.1) }
+        )
+        #expect(winEnvs == expected)
+
+        let engineMenuURL = repoRoot.appendingPathComponent("engine/dm/ios/Sources/GameMenu.swift")
+        if FileManager.default.fileExists(atPath: engineMenuURL.path) {
+            let engineMenu = try String(contentsOf: engineMenuURL, encoding: .utf8)
+            let engStart = try #require(engineMenu.range(of: "shellMenuAllowlist")?.upperBound)
+            let engEnd = try #require(engineMenu.range(of: "]", range: engStart..<engineMenu.endIndex)?.lowerBound)
+            let engEnvs = Set(
+                engineMenu[engStart..<engEnd]
+                    .matches(of: /"(DM_[A-Z0-9_]+)"/)
+                    .map { String($0.1) }
+            )
+            #expect(engEnvs == expected)
+        }
     }
 
     @Test func pictureShapeRowStaysOnStartScreenNotInLiveMenu() throws {
@@ -78,9 +125,7 @@ import ShellUI
             #expect(fps.label == entry.fps)
             #expect(fps.label != "Frame-rate counter")
 
-            let picture = try #require(payload.items.first { $0.env == "DM_PICTURE_FIT" })
-            #expect(picture.label != "Picture")
-            #expect(picture.options?.first { $0[0] == "fit" }?[1] != "Fit")
+            #expect(payload.items.first { $0.env == "DM_PICTURE_FIT" } == nil)
 
             let audioMix = try #require(payload.items.first { $0.env == "DM_AUDIO_MIX" })
             #expect(audioMix.label != "Mix with other audio")
@@ -242,5 +287,43 @@ import ShellUI
         let decoded = try JSONDecoder().decode(ShellAmiiboMenuText.self, from: Data(encoded.utf8))
         #expect(decoded.menuTitle == "Amiibo")
         #expect(decoded.removeAction.contains("%@"))
+    }
+
+    @Test func screenshotTextEncodesEveryLineAcrossAllShellLocales() throws {
+        let locales = ["en", "zh-Hans", "de", "es", "fr", "it", "ja", "ko", "pt-BR", "sv"]
+        for code in locales {
+            let lprojURL = try #require(HostStrings.bundle.url(forResource: code, withExtension: "lproj"))
+            let bundle = try #require(Bundle(url: lprojURL))
+            let lines = ShellHostModel.screenshotText(bundle: bundle).components(separatedBy: "\n")
+            #expect(lines.count == 4, "expected 4 screenshot toast lines for \(code)")
+            for line in lines {
+                #expect(!line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                #expect(!line.contains(";") && !line.contains("；"))
+            }
+            if code == "zh-Hans" {
+                #expect(lines == ["正在保存截图…", "截图已保存到相册", "截图已保存到“文件”", "截图保存失败"])
+            } else if code == "en" {
+                #expect(lines == ["Saving screenshot…", "Screenshot saved to Photos", "Screenshot saved to Files", "Screenshot not saved"])
+            }
+        }
+    }
+
+    @Test func launchEnvironmentInjectsScreenshotText() async throws {
+        let box = try Sandbox()
+        try box.giveAppData()
+        let shell = ShellSettingsStore(defaults: TestDefaults.make("t-screenshot-toast"))
+        let launcher = RecordingLauncher()
+        let model = ShellHostModel(config: box.config(), launcher: launcher, shellSettings: shell)
+        await model.waitForDataChecks()
+
+        await model.playNow(Fixtures.orbit)
+        let launch = try #require(launcher.launched.last)
+        let raw = try #require(launch.environment["DM_SCREENSHOT_TEXT"])
+        let lines = raw.components(separatedBy: "\n")
+        #expect(lines.count == 4)
+        #expect(lines[0] == "Saving screenshot…")
+        #expect(lines[1] == "Screenshot saved to Photos")
+        #expect(lines[2] == "Screenshot saved to Files")
+        #expect(lines[3] == "Screenshot not saved")
     }
 }

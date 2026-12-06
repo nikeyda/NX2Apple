@@ -26,6 +26,7 @@ struct LaunchOptionsView: View {
     var onBuild: (LibraryGame) -> Void = { _ in }
     /// The cheats have a sheet of their own: the launcher closes this one and opens them (nil: the row does nothing).
     var openCheats: ((UUID) -> Void)? = nil
+    var openAmiibo: ((UUID) -> Void)? = nil
     var initialCategory: LaunchCategory = .game
     var initialAdvancedOpen = false
     var savesDevicectl: DeviceControl? = nil
@@ -219,6 +220,13 @@ struct LaunchOptionsView: View {
                           button: loc.t("launch.open"), id: "opt.cheats") { openCheats?(game.id) }
             }
         }
+        VStack(alignment: .leading, spacing: 10) {
+            heading(loc.t("amiibo.title"))
+            card {
+                actionRow(title: loc.t("amiibo.menuButton"), detail: loc.t("amiibo.subtitle"),
+                          button: loc.t("launch.open"), id: "opt.amiibo") { openAmiibo?(game.id) }
+            }
+        }
     }
 
     /// Saves: unified Mac save location/import/export, cloud saves, and Mac <-> iPhone/iPad transfer.
@@ -347,6 +355,8 @@ struct LaunchOptionsView: View {
     }
     private func label(_ s: LaunchSetting) -> String { text("launch.set." + s.env, s.label) }
     private func note(_ s: LaunchSetting) -> String { s.note.isEmpty ? "" : text("launch.set." + s.env + ".note", s.note) }
+    /// The note under a row: the chosen value's own note when the table has one (launch.opt.<VAR>.<value>.note), else the setting's.
+    private func note(_ s: LaunchSetting, _ value: String) -> String { s.optionNotes[value] ?? note(s) }
 
     private func set(_ s: LaunchSetting, _ value: String) {
         if s.storeBacked { store?.set(s, value) } else { library.setLaunchOption(s, value, for: gameID) }
@@ -382,8 +392,8 @@ struct LaunchOptionsView: View {
                     // The render scale in pixels: the share of the game's own size in the console mode chosen
                     Text(String(format: loc.t(isDocked ? "launch.scaleOfDocked" : "launch.scaleOfHandheld"), Int(((Double(value) ?? 1) * 100).rounded()), full))
                         .font(DS.Font.callout).foregroundStyle(DS.Color.textSecondary)
-                } else if !note(s).isEmpty {
-                    Text(note(s)).font(DS.Font.callout).foregroundStyle(DS.Color.textSecondary).fixedSize(horizontal: false, vertical: true)
+                } else if !note(s, value).isEmpty {
+                    Text(note(s, value)).font(DS.Font.callout).foregroundStyle(DS.Color.textSecondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Spacer(minLength: 12)

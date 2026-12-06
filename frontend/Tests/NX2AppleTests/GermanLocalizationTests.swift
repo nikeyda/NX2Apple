@@ -20,7 +20,7 @@ final class GermanLocalizationTests: IsolatedDefaultsTestCase {
         "controls.fn.A", "controls.fn.B", "controls.fn.X", "controls.fn.Y", "controls.fn.L", "controls.fn.R",
         "controls.fn.ZL", "controls.fn.ZR", "controls.fn.Plus", "controls.fn.Minus", "launch.mods", "artwork.screenshot",
         "update.pill", "launch.opt.DM_OPMODE.0", "launch.opt.NXKIT_OP_MODE.handheld", "launch.opt.DM_PRESENT_UPSCALE.off",
-        "launch.opt.DM_FPS_TARGET.30", "launch.opt.DM_FPS_TARGET.40", "launch.opt.DM_FPS_TARGET.60", "launch.opt.DM_FPS_TARGET.120", "launch.set.DM_HDR", "launch.opt.DM_HDR.1", "launch.opt.DM_PRESENT_UPSCALE.metalfx", "launch.opt.DM_UPSCALER.metalfx",
+        "launch.opt.DM_FPS_TARGET.30", "launch.opt.DM_FPS_TARGET.40", "launch.opt.DM_FPS_TARGET.60", "launch.opt.DM_FPS_TARGET.120", "launch.set.DM_HDR", "launch.opt.DM_HDR.1", "launch.opt.DM_DISPLAY_RES.720", "launch.opt.DM_DISPLAY_RES.1080", "launch.opt.DM_DISPLAY_RES.1440", "launch.opt.DM_DISPLAY_RES.2160", "launch.opt.DM_PRESENT_UPSCALE.metalfx", "launch.opt.DM_UPSCALER.metalfx",
         "launch.opt.DM_SCREEN_ASPECT.0", "launch.opt.DM_SCREEN_ASPECT.1.6", "launch.opt.DM_NVN_TEX_MIP_SKIP.0",   // 16:9 (Switch), MacBook (16:10) and Original read the same in German
         "launch.opt.DM_NVN_ANISO.2", "launch.opt.DM_NVN_ANISO.4", "launch.opt.DM_NVN_ANISO.8", "launch.opt.DM_NVN_ANISO.16",
         "switch2.badge",   // the console's name
@@ -39,7 +39,18 @@ final class GermanLocalizationTests: IsolatedDefaultsTestCase {
         "batchRefresh.versionBadge", "batchRefresh.platformIOS", "batchRefresh.platformMac",
         "library.section.mac", "library.section.mobile",
         "engine.platform.macOnly", "engine.platform.macIOS", "engine.scope.kws", "engine.scope.noLagKart",
-        "savesloc.kind.jksv", "savesloc.kind.jksvTid",
+        "savesloc.kind.checkpoint", "savesloc.kind.checkpointTid", "savesloc.kind.jksv", "savesloc.kind.jksvTid",
+        "savesloc.snapshot",
+        "amiibo.menuButton",
+        // Numeric percentages and shader cap counts read the same in German.
+        "launch.opt.DM_STICK_DEADZONE_L.5", "launch.opt.DM_STICK_DEADZONE_L.10", "launch.opt.DM_STICK_DEADZONE_L.15",
+        "launch.opt.DM_STICK_DEADZONE_L.20", "launch.opt.DM_STICK_DEADZONE_L.25", "launch.opt.DM_STICK_DEADZONE_L.30",
+        "launch.opt.DM_STICK_DEADZONE_L.40", "launch.opt.DM_STICK_DEADZONE_L.50",
+        "launch.opt.DM_STICK_DEADZONE_R.5", "launch.opt.DM_STICK_DEADZONE_R.10", "launch.opt.DM_STICK_DEADZONE_R.15",
+        "launch.opt.DM_STICK_DEADZONE_R.20", "launch.opt.DM_STICK_DEADZONE_R.25", "launch.opt.DM_STICK_DEADZONE_R.30",
+        "launch.opt.DM_STICK_DEADZONE_R.40", "launch.opt.DM_STICK_DEADZONE_R.50",
+        "launch.opt.DM_PSO_WARM_MAX.3000", "launch.opt.DM_PSO_WARM_MAX.6000", "launch.opt.DM_PSO_WARM_MAX.12000",
+        "launch.opt.DM_PSO_WARM_MAX.20000", "launch.opt.DM_PSO_WARM_MAX.30000",
     ]
 
     func testGermanIsNotLeftInEnglish() {
