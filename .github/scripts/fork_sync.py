@@ -11,6 +11,19 @@ CUSTOM = 'nikey/custom'
 WORKFLOW = 'tests.yml'
 MARKER = '<!-- nx2apple-fork-sync -->'
 GOOD = {'success', 'skipped', 'neutral'}
+# Kept in step with tests.yml by a contract test. Missing or renamed jobs fail closed.
+REQUIRED_JOBS = (
+    'Build check (Mac host, gfx tests, iOS sources)',
+    'Changed areas',
+    'Host tests, iOS shell package and unsigned iOS app',
+    'Mac launcher (frontend, swift test)',
+    'Patch queue (series applies to the pin, tool tests, dry bump against seedds main, issues',
+    'Qt front end (frontend-qt tests)',
+    'Release notes lint (release-notes/*.md)',
+    'Stack (is this the tip?)',
+    'Tool tests',
+    'Triage script tests (.github/scripts)',
+)
 
 
 class APIError(RuntimeError):
@@ -106,22 +119,45 @@ class Sync:
                 return False
             raise
 
+    def report_tests(self, sha, state, url, description):
+        # workflow_dispatch job checks do not satisfy PR rulesets. Commit statuses do,
+        # and remain tied to the exact tested SHA, with a link to the actual full run.
+        latest = {}
+        for status in self.api.pages(f'{self.root}/commits/{sha}/statuses'):
+            latest.setdefault(status['context'], status)
+        for name in REQUIRED_JOBS:
+            report = {'context': name, 'state': state, 'target_url': url,
+                      'description': description}
+            if all(latest.get(name, {}).get(k) == v for k, v in report.items()):
+                continue
+            self.api.request('POST', f'{self.root}/statuses/{sha}', report)
+
     def checks_pass(self, branch, sha):
         query = urlencode({'branch': branch, 'event': 'workflow_dispatch'})
         runs = self.api.pages(f'{self.root}/actions/workflows/{WORKFLOW}/runs?{query}', 'workflow_runs')
         runs = [r for r in runs if r['head_sha'] == sha
                 and r.get('head_repository', {}).get('full_name') == REPOSITORY]
         if not runs:
+            self.report_tests(sha, 'pending', f'https://github.com/{REPOSITORY}/actions/workflows/{WORKFLOW}',
+                              'Waiting for the full tests workflow for this commit')
             self.api.request('POST', f'{self.root}/actions/workflows/{WORKFLOW}/dispatches', {'ref': branch})
             self.log(f'{branch}: dispatched the full tests workflow for {sha[:12]}')
             return False
         run = max(runs, key=lambda r: (r['run_number'], r.get('run_attempt', 1)))
+        url = f'https://github.com/{REPOSITORY}/actions/runs/{run["id"]}'
+        description = f'Full tests run {run["id"]}, attempt {run.get("run_attempt", 1)}'
         if run['status'] != 'completed' or run['conclusion'] != 'success':
+            state = 'failure' if run['status'] == 'completed' else 'pending'
+            self.report_tests(sha, state, url, description + ': ' + (run.get('conclusion') or run['status']))
             self.log(f'{branch}: tests are {run["status"]}/{run.get("conclusion")}, leaving the PR open')
             return False
         jobs = self.api.pages(f'{self.root}/actions/runs/{run["id"]}/jobs', 'jobs')
-        if not jobs or any(j['status'] != 'completed' or j['conclusion'] not in GOOD for j in jobs):
+        names = [j.get('name') for j in jobs]
+        if (any(names.count(name) != 1 for name in REQUIRED_JOBS)
+                or any(j['status'] != 'completed' or j['conclusion'] not in GOOD for j in jobs)):
+            self.report_tests(sha, 'failure', url, description + ': required jobs missing or unsuccessful')
             return False
+        self.report_tests(sha, 'success', url, description + ': all required jobs passed')
         # The API-created PR does not trigger ordinary pull_request workflows. Its explicitly
         # dispatched tests run is mandatory. Other checks must also finish without a failure.
         checks = self.api.pages(f'{self.root}/commits/{sha}/check-runs', 'check_runs')
@@ -131,7 +167,9 @@ class Sync:
         latest = {}
         for status in statuses:  # GitHub returns newest first.
             latest.setdefault(status['context'], status['state'])
-        return all(state == 'success' for state in latest.values())
+        # These ten contexts were just refreshed from the verified full run. Other
+        # statuses retain their own latest verdict and still block a merge on failure.
+        return all(state == 'success' for name, state in latest.items() if name not in REQUIRED_JOBS)
 
     def reviewed(self, number):
         reviews = self.api.pages(f'{self.root}/pulls/{number}/reviews')

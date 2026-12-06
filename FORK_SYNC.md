@@ -16,8 +16,17 @@ and after the synchronization tests finish:
    with `force: false`. No local merge commit or PR is created for this step.
 3. Merge fork `main` and current `nikey/custom` into `sync/fork-custom`.
 4. Open or update a PR into `nikey/custom` and dispatch the full `tests.yml` suite.
-5. Merge only the current candidate after the suite and all other checks succeed,
+5. Report the verified full-run result as commit statuses for all ten required jobs.
+   [GitHub does not count `workflow_dispatch` job checks toward PR rulesets](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#checks-from-some-workflow-jobs-are-not-evaluated).
+6. Merge only the current candidate after the suite and all other checks succeed,
    with no conflict, blocking review or outdated base.
+
+The trusted synchronizer reports success only for the exact candidate SHA after
+every required job has completed successfully or been skipped by its existing
+condition. Missing or renamed jobs, failures and incomplete runs never report
+success. Statuses link to the actual full run. New runs replace stale statuses,
+and unchanged reports are not written repeatedly. The workflow needs
+`statuses: write` for these reports. No branch protection is removed or bypassed.
 
 If `main` contains personal commits or upstream rewrites history, the workflow
 stops rather than overwriting either history. A conflicting or failing custom

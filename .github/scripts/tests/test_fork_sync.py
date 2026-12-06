@@ -2,6 +2,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import re
 import unittest
 from unittest.mock import Mock, patch
 
@@ -61,7 +62,8 @@ class CheckTests(unittest.TestCase):
         self.run = {'id': 7, 'run_number': 3, 'run_attempt': 1, 'head_sha': 'candidate',
                     'head_repository': {'full_name': sync.REPOSITORY},
                     'status': 'completed', 'conclusion': 'success'}
-        self.jobs = [{'status': 'completed', 'conclusion': 'success'}]
+        self.jobs = [{'name': name, 'status': 'completed', 'conclusion': 'success'}
+                     for name in sync.REQUIRED_JOBS]
         self.checks = [{'status': 'completed', 'conclusion': 'success'}]
         self.statuses = []
         self.runs = [self.run]
@@ -83,7 +85,64 @@ class CheckTests(unittest.TestCase):
 
     def test_full_suite_and_checks_pass(self):
         self.assertTrue(self.passed())
+        reports = self.reports()
+        self.assertEqual({r['context'] for r in reports}, set(sync.REQUIRED_JOBS))
+        self.assertTrue(all(r['state'] == 'success' for r in reports))
+        self.assertTrue(all(r['target_url'].endswith('/actions/runs/7') for r in reports))
+
+    def reports(self):
+        calls = self.api.request.call_args_list
+        reports = [c.args[2] for c in calls if c.args[:2] == (
+            'POST', 'repos/nikeyda/NX2Apple/statuses/candidate')]
+        return reports
+
+    def test_required_job_names_match_the_actual_full_test_workflow(self):
+        workflow = Path(__file__).parents[2] / 'workflows/tests.yml'
+        names = re.findall(r'^    name: (.*?)(?:\s+#.*)?$', workflow.read_text(), re.M)
+        self.assertEqual(set(sync.REQUIRED_JOBS), set(names))
+
+    def test_missing_required_job_cannot_report_success(self):
+        self.jobs.pop()
+        self.assertFalse(self.passed())
+        self.assertTrue(self.reports())
+        self.assertTrue(all(r['state'] == 'failure' for r in self.reports()))
+
+    def test_duplicate_job_does_not_stand_in_for_a_missing_job(self):
+        self.jobs[-1] = self.jobs[0]
+        self.assertFalse(self.passed())
+
+    def test_a_skipped_required_job_matches_github_success_semantics(self):
+        self.jobs[0]['conclusion'] = 'skipped'
+        self.assertTrue(self.passed())
+
+    def test_pending_or_failed_reruns_replace_old_success_reports(self):
+        for status, conclusion, state in [('queued', None, 'pending'),
+                                          ('completed', 'failure', 'failure')]:
+            with self.subTest(status=status):
+                self.setUp()
+                self.statuses = [{'context': name, 'state': 'success'}
+                                 for name in sync.REQUIRED_JOBS]
+                self.run.update(status=status, conclusion=conclusion)
+                self.assertFalse(self.passed())
+                self.assertEqual(len(self.reports()), len(sync.REQUIRED_JOBS))
+                self.assertTrue(all(r['state'] == state for r in self.reports()))
+
+    def test_success_replaces_pending_bridge_reports_without_blocking_itself(self):
+        self.statuses = [{'context': name, 'state': 'pending'} for name in sync.REQUIRED_JOBS]
+        self.assertTrue(self.passed())
+        self.assertTrue(all(r['state'] == 'success' for r in self.reports()))
+
+    def test_unchanged_reports_are_not_written_every_hour(self):
+        self.assertTrue(self.passed())
+        self.statuses = list(self.reports())
+        self.api.request.reset_mock()
+        self.assertTrue(self.passed())
         self.api.request.assert_not_called()
+
+    def test_a_report_write_failure_stops_the_merge(self):
+        self.api.request.side_effect = sync.APIError(403, 'statuses write denied')
+        with self.assertRaises(sync.APIError):
+            self.passed()
 
     def test_missing_or_old_head_run_dispatches_checks_and_does_not_merge(self):
         self.run['head_sha'] = 'old-head'
@@ -92,6 +151,8 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(method, 'POST')
         self.assertTrue(path.endswith('/tests.yml/dispatches'))
         self.assertEqual(data, {'ref': 'sync/fork-custom'})
+        self.assertEqual(len(self.reports()), len(sync.REQUIRED_JOBS))
+        self.assertTrue(all(r['state'] == 'pending' for r in self.reports()))
 
     def test_run_from_other_repository_does_not_count(self):
         self.run['head_repository']['full_name'] = 'someone/other'

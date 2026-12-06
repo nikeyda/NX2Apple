@@ -16,7 +16,7 @@ permissions:
   pull-requests: write
   actions: write
   checks: read
-  statuses: read
+  statuses: write
 
 concurrency:
   group: nikeyda-fork-sync
