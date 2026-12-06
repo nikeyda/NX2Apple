@@ -229,7 +229,12 @@ class Sync:
     def run(self):
         # Follow LNPANDY's engine selection rather than independently bumping nxnative.
         try:
-            self.api.request('PUT', f'{self.root}/actions/workflows/sync-upstream.yml/disable')
+            path = f'{self.root}/actions/workflows/sync-upstream.yml'
+            workflow = self.api.request('GET', path)
+            if workflow['state'] == 'active':
+                self.api.request('PUT', path + '/disable')
+            else:
+                self.log('Inherited engine sync is already inactive')
         except APIError as error:
             if error.status != 404:
                 raise
